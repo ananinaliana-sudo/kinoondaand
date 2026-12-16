@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кинотека на двоих</title>
+<style>
+:root{--bg:#14101c;--card:#211a2e;--ac:#f2b45a;--tx:#f3ecf7;--mut:#9d90b0;--a:#ff7a9c;--b:#6ec6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#2a1f3d,var(--bg));color:var(--tx);font-family:system-ui,sans-serif;min-height:100vh}
+header{padding:20px;text-align:center}h1{margin:0;color:var(--ac);font-size:1.8rem}
+nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 10px 14px}
+nav button,.btn{background:var(--card);color:var(--tx);border:1px solid #3a2f4d;padding:9px 14px;border-radius:10px;cursor:pointer;font-size:.95rem}
+nav button.on,.btn.pri{background:var(--ac);color:#241a10;border-color:var(--ac);font-weight:600}
+main{max-width:900px;margin:auto;padding:0 14px 60px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select,textarea{width:100%;background:#17121f;color:var(--tx);border:1px solid #3a2f4d;border-radius:8px;padding:8px;font:inherit;margin-top:4px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:.85rem;color:var(--mut)}
+.tags span{display:inline-block;background:#33284a;border-radius:20px;padding:3px 10px;margin:3px 3px 0 0;font-size:.8rem;cursor:pointer}
+.tags span.on{background:var(--ac);color:#241a10}
+.film{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.film h3{margin:0 0 4px}.mut{color:var(--mut);font-size:.85rem}
+.sa{color:var(--a)}.sb{color:var(--b)}.hide{display:none}
+.big{font-size:1.4rem;color:var(--ac)}
+</style></head><body>
+<header><h1>🎬 Кинотека на двоих</h1><div class="mut">Смотрим, оцениваем, выбираем следующий</div></header>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+const MOODS=["уютно","смешно","грустно","напряжённо","романтика","думать","на двоих","страшно","вдохновляет"];
+const GENRES=["драма","комедия","триллер","ужасы","фантастика","фэнтези","мелодрама","боевик","приключения","криминал","детектив","семейный","история","военный","музыка","вестерн","анимация","документальный","другое"];
+let S=JSON.parse(localStorage.getItem("kino2")||"null")||{names:["Я","Он"],films:[]};
+let tf="all",tab="list",editId=null,fm=[],filter="all";
+const save=()=>{localStorage.setItem("kino2",JSON.stringify(S));clearTimeout(pT);pT=setTimeout(put,700)};let pT;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const f1=x=>x==null?"—":x.toFixed(1);
+const watched=()=>S.films.filter(f=>f.status==="seen");
+function nav(){const t=[["list","Фильмы"],["add","＋ Добавить"],["taste","Наши вкусы"],["pick","Что посмотреть?"],["set","Настройки"]];
+document.getElementById("nav").innerHTML=t.map(([k,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${n}</button>`).join("")}
+function go(t){tab=t;if(t!=="add"){editId=null}render()}
+function render(){nav();const a=document.getElementById("app");a.innerHTML=({list,add,taste,pick,set})[tab]()}
+function list(){
+let fs=S.films.filter(f=>(filter==="all"||f.status===filter)&&(tf==="all"||(f.type||"фильм")===tf)).slice().reverse();
+return `<div class="card"><select onchange="filter=this.value;render()">
+<option value="all" ${filter==="all"?"selected":""}>Все</option><option value="seen" ${filter==="seen"?"selected":""}>Просмотрено</option><option value="want" ${filter==="want"?"selected":""}>Хотим посмотреть</option></select><select onchange="tf=this.value;render()" style="margin-top:8px"><option value="all" ${tf==="all"?"selected":""}>Фильмы и сериалы</option><option value="фильм" ${tf==="фильм"?"selected":""}>Только фильмы</option><option value="сериал" ${tf==="сериал"?"selected":""}>Только сериалы</option></select></div>`+
+(fs.length?fs.map(f=>{const r=f.r||[null,null],m=avg(r.filter(x=>x!=null));
+return `<div class="card film"><div>${f.poster?`<img src="${f.poster}" width="70" style="float:left;margin-right:10px;border-radius:6px">`:""}<h3>${esc(f.title)} <span class="mut">${f.year||""}</span></h3>
+<div class="mut">${f.type==="сериал"?"📺 сериал":"🎬 фильм"} · ${esc(f.genre)} · ${f.status==="seen"?"просмотрено "+(f.date||""):"в вишлисте"}</div>
+<div class="tags">${(f.moods||[]).map(x=>`<span class="on">${x}</span>`).join("")}</div>
+${f.note?`<p>💬 ${esc(f.note)}</p>`:""}</div>
+<div style="text-align:right">${f.status==="seen"?`<div class="big">${f1(m)}</div><div class="mut"><span class="sa">${esc(S.names[0])}: ${f1(r[0])}</span><br><span class="sb">${esc(S.names[1])}: ${f1(r[1])}</span></div>`:`<button class="btn pri" onclick="editF('${f.id}',true)">Посмотрели!</button>`}
+<br><button class="btn" onclick="editF('${f.id}')">✎</button> <button class="btn" onclick="del('${f.id}')">🗑</button></div></div>`}).join(""):`<div class="card mut">Пока пусто. Добавьте первый фильм!</div>`)}
+function editF(id,toSeen){editId=id;const f=S.films.find(x=>x.id===id);fm=[...(f.moods||[])];if(toSeen){f.status="seen";f.date=f.date||new Date().toISOString().slice(0,10)}tab="add";render()}
+function del(id){if(confirm("Удалить фильм?")){S.films=S.films.filter(f=>f.id!==id);(S.del=S.del||{})[id]=Date.now();save();render()}}
+function add(){const f=S.films.find(x=>x.id===editId)||{status:"seen",r:[null,null],date:new Date().toISOString().slice(0,10)};
+curPoster=f.poster||'';const opt=(arr,v)=>arr.map(x=>`<option ${x===v?"selected":""}>${x}</option>`).join("");
+const rs=[0,1].map(i=>`<div><label>Оценка: ${esc(S.names[i])} (0–10, шаг 0.5)</label><input id="r${i}" type="number" min="0" max="10" step="0.5" value="${f.r?.[i]??""}"></div>`).join("");
+return `<div class="card"><label>🔍 Найти фильм (автозаполнение)</label><input placeholder="Начните вводить название…" oninput="srch(this.value)"><div id="sr"></div><div class="row" style="margin-top:10px"><div><label>Название</label><input id="t" value="${esc(f.title)}"></div>
+<div><label>Тип</label><select id="ty">${opt(["фильм","сериал"],f.type||"фильм")}</select></div><div><label>Год</label><input id="y" type="number" value="${f.year||""}"></div>
+<div><label>Жанр</label><select id="g">${opt(GENRES,f.genre)}</select></div>
+<div><label>Статус</label><select id="s" onchange="document.getElementById('seen').classList.toggle('hide',this.value!=='seen')"><option value="seen" ${f.status==="seen"?"selected":""}>Просмотрено</option><option value="want" ${f.status==="want"?"selected":""}>Хотим посмотреть</option></select></div></div>
+<div id="seen" class="${f.status==="seen"?"":"hide"}"><div class="row" style="margin-top:10px">${rs}<div><label>Дата</label><input id="d" type="date" value="${f.date||""}"></div></div></div>
+<label style="display:block;margin-top:10px">Вайбы</label><div class="tags">${MOODS.map(m=>`<span class="${fm.includes(m)?"on":""}" onclick="tm('${m}',this)">${m}</span>`).join("")}</div>
+<label style="display:block;margin-top:10px">Заметка</label><textarea id="n" rows="2">${esc(f.note)}</textarea>
+<p><button class="btn pri" onclick="sv()">Сохранить</button></p></div>`}
+function tm(m,el){fm=fm.includes(m)?fm.filter(x=>x!==m):[...fm,m];el.classList.toggle("on")}
+function sv(){const v=id=>document.getElementById(id).value;if(!v("t").trim())return alert("Введите название");
+const nr=i=>v("r"+i)===""?null:Math.max(0,Math.min(10,+v("r"+i)));
+const o={title:v("t").trim(),year:v("y"),genre:v("g"),status:v("s"),r:[nr(0),nr(1)],date:v("d"),moods:fm,note:v("n"),poster:curPoster,type:v("ty"),upd:Date.now()};
+if(editId)Object.assign(S.films.find(x=>x.id===editId),o);else S.films.push({id:Date.now()+"",...o});
+save();editId=null;fm=[];tab="list";render()}
+function taste(){const w=watched();if(!w.length)return `<div class="card mut">Оцените хотя бы пару фильмов, и тут появится статистика.</div>`;
+let h="";[0,1].forEach(i=>{const rated=w.filter(f=>f.r?.[i]!=null);const g={};rated.forEach(f=>(g[f.genre]=g[f.genre]||[]).push(f.r[i]));
+const top=Object.entries(g).map(([k,v])=>[k,avg(v)]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+h+=`<div class="card"><h3 class="${i?"sb":"sa"}">${esc(S.names[i])}</h3><div>Средняя оценка: <b>${f1(avg(rated.map(f=>f.r[i])))}</b> (${rated.length} фильмов)</div>
+<div class="mut">Любимые жанры: ${top.map(([k,v])=>k+" "+f1(v)).join(", ")||"—"}</div></div>`});
+const both=w.filter(f=>f.r?.[0]!=null&&f.r?.[1]!=null);
+const perf=both.filter(f=>f.r[0]>=8&&f.r[1]>=8),fight=both.filter(f=>Math.abs(f.r[0]-f.r[1])>=3).sort((a,b)=>Math.abs(b.r[0]-b.r[1])-Math.abs(a.r[0]-a.r[1]));
+const L=(a,fn)=>a.length?a.map(fn).join(""):`<div class="mut">Пока нет</div>`;
+h+=`<div class="card"><h3>💞 Идеальные совпадения (оба 8+)</h3>${L(perf,f=>`<div>${esc(f.title)} — ${f.r[0]} / ${f.r[1]}</div>`)}</div>
+<div class="card"><h3>⚔️ Споры вкусов (разница 3+)</h3>${L(fight,f=>`<div>${esc(f.title)} — ${esc(S.names[0])} ${f.r[0]}, ${esc(S.names[1])} ${f.r[1]}</div>`)}</div>`;
+if(both.length>=3){const d=both.map(f=>Math.abs(f.r[0]-f.r[1]));h+=`<div class="card">Совпадение вкусов: <span class="big">${Math.round(100-avg(d)*10)}%</span></div>`}
+return h}
+let pickRes="";
+function pick(){const ms=[...new Set(S.films.flatMap(f=>f.moods||[]))];
+return `<div class="card"><label>Настроение</label><select id="pm"><option value="">любое</option>${ms.map(m=>`<option>${m}</option>`).join("")}</select>
+<p><button class="btn pri" onclick="roll()">🎲 Кино-рулетка из вишлиста</button></p><div id="pr">${pickRes}</div></div>
+<div class="card"><h3>Пересмотреть?</h3><div class="mut">Фильмы, которым оба поставили 8+, подойдут для повторного вечера.</div></div>`}
+function roll(){const m=document.getElementById("pm").value;const p=S.films.filter(f=>f.status==="want"&&(!m||(f.moods||[]).includes(m)));
+pickRes=p.length?(f=>`<div class="big">${esc(f.title)}</div><div class="mut">${esc(f.genre)} ${f.year||""}</div>`)(p[Math.floor(Math.random()*p.length)]):`<div class="mut">В вишлисте нет подходящих фильмов.</div>`;
+document.getElementById("pr").innerHTML=pickRes}
+function set(){return `<div class="card"><div class="row"><div><label>Имя 1</label><input id="n0" value="${esc(S.names[0])}"></div><div><label>Имя 2</label><input id="n1" value="${esc(S.names[1])}"></div></div>
+<p><button class="btn pri" onclick="S.names=[n0.value||'Я',n1.value||'Он'];S.nupd=Date.now();save();alert('Сохранено')">Сохранить имена</button></p></div>
+<div class="card"><h3>☁️ Общая синхронизация</h3><div class="mut">Вставьте адрес базы Firebase и придумайте общий код комнаты. У партнёра должны быть те же адрес и код.</div>
+<label>Адрес базы (Database URL)</label><input id="du" placeholder="https://...firebasedatabase.app" value="${esc(CFG.url)}">
+<label>Код комнаты (длинный, секретный)</label><input id="dr" placeholder="например, kino-7f3k9x2m" value="${esc(CFG.room)}">
+<p><button class="btn pri" onclick="cfgSave()">Подключить</button> <span id="ss" class="mut">${esc(SS)}</span></p></div>
+<div class="card"><h3>Файл (резервная копия)</h3><div class="mut">Данные хранятся в браузере. Экспортируйте файл и отправьте партнёру, он импортирует его у себя.</div>
+<p><button class="btn" onclick="ex()">⬇ Экспорт</button> <label class="btn">⬆ Импорт<input type="file" accept=".json" class="hide" onchange="im(this)"></label></p></div>`}
+function ex(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="kinoteka.json";a.click()}
+function im(i){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.films)throw 0;const k=f=>(f.title+f.year).toLowerCase();const have=new Set(S.films.map(k));d.films.forEach(f=>{if(!have.has(k(f))){f.id=f.id||Date.now()+Math.random()+'';S.films.push(f)}});save();render()}catch(e){alert("Неверный файл")}};r.readAsText(i.files[0])}
+
+const TMDB="1879734b5dfdda8785f8102dc570955d";let curPoster="",stT;
+const GM={28:"боевик",12:"приключения",16:"анимация",35:"комедия",80:"криминал",99:"документальный",18:"драма",10751:"семейный",14:"фэнтези",36:"история",27:"ужасы",10402:"музыка",9648:"детектив",10749:"мелодрама",878:"фантастика",53:"триллер",10752:"военный",37:"вестерн",10759:"приключения",10765:"фантастика",10762:"семейный",10766:"мелодрама",10768:"военный"};
+function srch(q){clearTimeout(stT);const b=document.getElementById("sr");if(q.trim().length<2){b.innerHTML="";return}
+stT=setTimeout(async()=>{b.innerHTML='<div class="mut">Ищу…</div>';try{
+const r=await fetch("https://api.themoviedb.org/3/search/multi?api_key="+TMDB+"&language=ru-RU&query="+encodeURIComponent(q));
+const d=await r.json();window._res=(d.results||[]).filter(m=>m.media_type==='movie'||m.media_type==='tv').slice(0,8).map(m=>({title:m.title||m.name,date:m.date||m.first_air_date,genre_ids:m.genre_ids,poster_path:m.poster_path,type:m.media_type==='tv'?'сериал':'фильм'}));
+b.innerHTML=window._res.length?window._res.map((m,i)=>`<div onclick="fill(${i})" style="display:flex;gap:10px;align-items:center;padding:6px;cursor:pointer;border-bottom:1px solid #3a2f4d">${m.poster_path?`<img src="https://image.tmdb.org/t/p/w92${m.poster_path}" width="40">`:""}<div><b>${esc(m.title)}</b> <span class="mut">${(m.date||"").slice(0,4)} · ${m.type}</span></div></div>`).join(""):'<div class="mut">Ничего не найдено — введите вручную</div>'
+}catch(e){b.innerHTML='<div class="mut">Поиск недоступен — введите вручную</div>'}},400)}
+function fill(i){const m=window._res[i];document.getElementById("t").value=m.title;document.getElementById("ty").value=m.type;document.getElementById("y").value=(m.date||"").slice(0,4);
+const g=(m.genre_ids||[]).map(x=>GM[x]).find(Boolean)||"другое";const gs=document.getElementById("g");if(![...gs.options].some(o=>o.value===g)){gs.add(new Option(g,g))}gs.value=g;curPoster=m.poster_path?"https://image.tmdb.org/t/p/w185"+m.poster_path:"";
+document.getElementById("sr").innerHTML='<div class="mut">✓ Заполнено</div>'}
+
+let CFG=JSON.parse(localStorage.getItem("kino2cfg")||"{}"),SS=CFG.url?"подключено":"не подключено";
+const base=()=>CFG.url&&CFG.room?CFG.url.trim().replace(/\/+$/,"")+"/rooms/"+encodeURIComponent(CFG.room.trim())+".json":null;
+const fp=o=>JSON.stringify([(o.films||[]).map(f=>f.id+":"+(f.upd||0)).sort(),o.names,Object.keys(o.del||{}).sort()]);
+function norm(o){o=o||{};o.films=(o.films||[]).map(f=>({...f,r:[f.r?.[0]??null,f.r?.[1]??null],moods:f.moods||[]}));o.del=o.del||{};o.names=o.names||["Я","Он"];return o}
+function merge(L,R){L=norm(L);R=norm(R);const del={...L.del};for(const k in R.del)del[k]=Math.max(del[k]||0,R.del[k]);
+const m={};[...L.films,...R.films].forEach(f=>{const c=m[f.id];if(!c||(f.upd||0)>(c.upd||0))m[f.id]=f});
+Object.keys(m).forEach(id=>{if((del[id]||0)>(m[id].upd||0))delete m[id]});
+return{names:(R.nupd||0)>(L.nupd||0)?R.names:L.names,nupd:Math.max(L.nupd||0,R.nupd||0),films:Object.values(m),del}}
+function ss(t){SS=t;const e=document.getElementById("ss");if(e)e.textContent=t}
+async function put(){const u=base();if(!u)return;try{const r=await fetch(u,{method:"PUT",body:JSON.stringify(S)});if(!r.ok)throw 0;ss("синхронизировано "+new Date().toLocaleTimeString().slice(0,5))}catch(e){ss("ошибка отправки")}}
+async function pull(){const u=base();if(!u)return;try{const r=await fetch(u);if(!r.ok)throw 0;const R=norm(await r.json());
+const M=merge(S,R);const ch=fp(M)!==fp(S);S=M;if(ch){localStorage.setItem("kino2",JSON.stringify(S));if(tab!=="add")render()}
+if(fp(M)!==fp(R)||(M.nupd||0)!==(R.nupd||0))await put();else ss("синхронизировано "+new Date().toLocaleTimeString().slice(0,5))}catch(e){ss("нет связи с базой")}}
+function cfgSave(){CFG={url:document.getElementById("du").value,room:document.getElementById("dr").value};localStorage.setItem("kino2cfg",JSON.stringify(CFG));ss("подключаюсь…");pull()}
+setInterval(pull,6000);pull();
+render();
+</script></body></html>
